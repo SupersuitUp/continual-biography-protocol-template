@@ -26,6 +26,10 @@ The rule file for this biography. Any agent opening this repo reads this first (
 
 <!-- self-run | biographer-run. If biographer-run: who the biographer is, and confirmation that the transferability rule in AGENTS.md applies. -->
 
+## Story page
+
+<!-- Two lines read by bio-story-page: `target: hub` or `target: family`, and `person: <slug>`. Delete this section to skip the story page. -->
+
 ## Target projections
 
 <!-- The artifacts this corpus is expected to feed. One stub brief per projection in projections/. -->

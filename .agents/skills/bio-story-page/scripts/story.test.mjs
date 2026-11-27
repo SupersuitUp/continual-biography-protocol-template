@@ -1,0 +1,68 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildStory, markdown, publish } from './story.mjs'
+const repo = new URL('../fixtures/sample-repo/', import.meta.url).pathname
+
+test('counts come from the files', () => {
+  const s = buildStory(repo)
+  assert.deepEqual(s.counts, { stories: 3, eras: 2, photos: 1 })
+})
+test('nothing marked sensitive or do-not-publish appears', () => {
+  const json = JSON.stringify(buildStory(repo))
+  assert.ok(!json.includes('SENSITIVE-EVENT'))
+  assert.ok(!json.includes('PRIVATE-QUOTE'))
+  assert.ok(!json.includes('private-photo.jpg'))
+})
+test('eras keep life order and their events', () => {
+  const s = buildStory(repo)
+  assert.equal(s.eras[0].title, 'Childhood')
+  assert.equal(s.eras[0].events[0].id, 'E1')
+})
+test('next question is the first quoted item in Next Session', () => {
+  assert.equal(buildStory(repo).nextQuestion, 'Who else lived in the courtyard house?')
+})
+test('the example era is skipped', () => {
+  assert.ok(!buildStory(repo).eras.some(e => e.title.includes('Example')))
+})
+test('people skip the readme and the last thing told is the newest public quote', () => {
+  const s = buildStory(repo)
+  assert.deepEqual(s.people, ['Aunt Mei'])
+  assert.equal(s.lastAdded.at, '2026-01-15')
+  assert.equal(s.lastAdded.era, 'Childhood')
+})
+test('a marked people file is not listed, and a marked era heading drops the whole era', () => {
+  const s = buildStory(repo)
+  assert.deepEqual(s.people, ['Aunt Mei'])
+  const json = JSON.stringify(s)
+  assert.ok(!json.includes('HIDDEN-ERA-EVENT'))
+  assert.ok(!json.includes('Hidden years'))
+  assert.ok(!json.includes('Uncle Hidden'))
+  assert.deepEqual(s.counts, { stories: 3, eras: 2, photos: 1 })
+})
+test('front matter is per-reader, image-off and silent, with no undocumented keys', () => {
+  const fm = markdown(buildStory(repo)).split('---')[1]
+  assert.match(fm, /^to: Lin$/m)
+  assert.match(fm, /^images: none$/m)
+  assert.match(fm, /^voice: none$/m)
+  assert.ok(!/noindex/.test(fm))
+})
+test('the hub command quotes the file path', () => {
+  const hub = publish(repo, 'hub', { dryRun: true })
+  assert.ok(hub.command.endsWith(`'${hub.file}'`))
+})
+test('markdown has the sections in order and no em dashes', () => {
+  const md = markdown(buildStory(repo))
+  assert.ok(md.startsWith('---\n'))
+  assert.ok(md.includes("# Lin's story so far"))
+  assert.ok(md.includes('3 stories · 2 eras · 1 photo'))
+  const order = ['The last thing you told me', 'Your life, so far', '## Photos', 'The people in your story', 'What I would love to ask next', 'Say pause anytime']
+  let at = -1
+  for (const h of order) { const i = md.indexOf(h); assert.ok(i > at, h); at = i }
+  assert.ok(!md.includes('—'))
+})
+test('publish --dry-run prints the commands and writes nothing', () => {
+  const hub = publish(repo, 'hub', { dryRun: true })
+  assert.match(hub.command, /publish-artifact\/scripts\/publish\.mjs '.*projections\/story-page\.md'$/)
+  const fam = publish(repo, 'family', { dryRun: true })
+  assert.equal(fam.command, 'pnpm fy story put lin-example --file -')
+})

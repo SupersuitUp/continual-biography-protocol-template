@@ -77,6 +77,7 @@ Most subjects arrive with journals, manuscripts, photos, or prior interviews. Fi
 - **Transferable to the subject on day one** (biographer-run mode). Only the subject's story, words, and people go in. Nothing the biographer holds in confidence from third parties, no operator strategy notes, nothing that would need redacting before handing the subject the repo.
 - **Confidential by default.** This repo holds a real person's raw testimony. Do not share its contents outside the repo.
 - **`STATE.md` stays short.** It is the one file read before every session. Threads, gaps, contradictions, asks, next session. Everything else lives in the layers.
+- **Mark a line `⚑ sensitive` or `⚑ do-not-publish` to keep it off every page.** The story page (`bio-story-page`) drops any event, quote, or media row carrying either marker, and any media row with a non-empty rights cell.
 - **No em dashes.** Use colons, parentheses, or separate sentences.
 - **Sensitivities in `SUBJECT.md` are binding.** Off-limits topics stay off-limits; verbatim-preservation requests are honored; named third parties are handled per the ground rules.
 
