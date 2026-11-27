@@ -15,3 +15,7 @@
 
 - **1968** (E3): First job at the textile mill. [source](captures/2026-02-01-mill.md)
 - **1975** (E4): Moved into the courtyard house. [source](captures/2026-02-01-mill.md)
+
+## Era: Hidden years (1995 to 2000) ⚑ do-not-publish
+
+- **1996** (E5): HIDDEN-ERA-EVENT in a hidden era. [source](captures/x.md)

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // "Your story so far": turn a biography repo into a JSON story and a markdown page.
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const MARKER = /⚑\s*(sensitive|do-not-publish)/i
@@ -42,7 +43,7 @@ function parseEras(text) {
     const h = line.match(/^##\s+Era:\s*(.+?)\s*$/)
     if (h) {
       const raw = h[1]
-      if (/_example/.test(raw)) { cur = null; continue }
+      if (/_example/.test(raw) || MARKER.test(raw)) { cur = null; continue }
       const m = raw.match(/^(.*?)\s*\(([^)]*)\)/)
       cur = { title: (m ? m[1] : raw).trim(), span: m ? m[2].trim() : '', events: [] }
       eras.push(cur)
@@ -104,8 +105,10 @@ function parsePeople(repoDir) {
   return readdirSync(dir)
     .filter((f) => f.endsWith('.md') && f !== 'README.md' && !f.startsWith('_example'))
     .sort()
-    .map((f) => {
-      const h = read(join(dir, f)).match(/^#\s+(.+?)\s*$/m)
+    .map((f) => ({ f, text: read(join(dir, f)) }))
+    .filter(({ text }) => !MARKER.test(text))
+    .map(({ f, text }) => {
+      const h = text.match(/^#\s+(.+?)\s*$/m)
       return h ? h[1] : f.replace(/\.md$/, '').replace(/-/g, ' ')
     })
 }
@@ -154,7 +157,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 export function markdown(story) {
   const first = story.name.split(/\s+/)[0]
-  const out = ['---', 'noindex: true', '---', '', `# ${first}'s story so far`, '']
+  // Documented publish-artifact keys only: to (per-reader page), images: none (no cover
+  // needed), voice: none (no narration). The host noindexes every page itself.
+  const out = ['---', `title: ${first}'s story so far`, `to: ${first}`, 'images: none', 'voice: none', '---', '', `# ${first}'s story so far`, '']
   const c = story.counts
   out.push(`${plural(c.stories, 'story', 'stories')} · ${plural(c.eras, 'era', 'eras')} · ${plural(c.photos, 'photo', 'photos')}`, '')
   if (story.lastAdded) {
@@ -188,7 +193,7 @@ export function markdown(story) {
 export function hubCommand(file) {
   const base = process.env.BIO_PUBLISH_CMD ||
     '~/.supersuit/bin/supersuit-lib run .agents/skills/publish-artifact/scripts/publish.mjs'
-  return `${base} ${file}`
+  return `${base} '${file.replace(/'/g, `'\\''`)}'`
 }
 
 export function publish(repoDir, to, { dryRun = false } = {}) {
@@ -238,6 +243,6 @@ function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   try { process.exit(main(process.argv.slice(2))) } catch (e) { console.error(e.message); process.exit(1) }
 }

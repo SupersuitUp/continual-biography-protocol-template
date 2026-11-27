@@ -25,7 +25,7 @@ Set `BIO_PUBLISH_CMD` to change the hub publish command. Its default is `~/.supe
 
 ## Privacy
 
-A line, quote or media row marked `⚑ sensitive` or `⚑ do-not-publish` never appears. A media row with anything in its rights and sensitivities cell never appears. Entries tagged `_example` never appear. The page is `noindex`.
+A line, quote or media row marked `⚑ sensitive` or `⚑ do-not-publish` never appears. A media row with anything in its rights and sensitivities cell never appears. A marker on an era heading drops the whole era, and a marker anywhere in a people file drops that person. Entries tagged `_example` never appear. The page front matter is `to: <first name>` (a private page for its reader), `images: none` and `voice: none`; the host noindexes every page. The publish skill has no way to remove the hub's own share card from the link preview.
 
 ## Test
 
