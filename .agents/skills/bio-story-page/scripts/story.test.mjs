@@ -90,3 +90,25 @@ test('rewriting the page keeps the keys the publisher wrote back and replaces th
   assert.ok(out.includes("# Lin's story so far"))
   assert.equal((fm.match(/^title:/gm) || []).length, 1)
 })
+
+test('events keep the full date as written and a four-digit year', () => {
+  const ev = buildStory(repo).eras.flatMap((e) => e.events)
+  const by = (id) => ev.find((x) => x.id === id)
+  assert.deepEqual([by('E1').date, by('E1').year], ['1950-03-11', '1950'])
+  assert.deepEqual([by('E3').date, by('E3').year], ['1968-05', '1968'])
+  assert.deepEqual([by('E4').date, by('E4').year], ['1975', '1975'])
+})
+test('markdown shows dates readably: day, month, year, and words as written', () => {
+  const md = markdown(buildStory(repo))
+  assert.ok(md.includes('- **March 11, 1950**: Born'))
+  assert.ok(md.includes('- **May 1968**: First job'))
+  assert.ok(md.includes('- **1975**: Moved'))
+  const circa = markdown({ ...buildStory(repo), eras: [{ title: 'T', span: '', events: [{ id: 'E9', date: 'circa 1958', year: 'circa 1958', text: 'x' }] }] })
+  assert.ok(circa.includes('- **circa 1958**: x'))
+})
+test('the last thing told keeps its full date, shown readably', () => {
+  const s = buildStory(repo)
+  assert.equal(s.lastAdded.at, '2026-01-15')
+  assert.equal(s.quotes[0].at, '2026-01-15')
+  assert.ok(markdown(s).includes('Childhood, January 15, 2026'))
+})

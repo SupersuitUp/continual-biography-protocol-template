@@ -36,6 +36,22 @@ export function parseSubject(repoDir) {
   return { name, person: page.person || null, target: page.target || null }
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+// The four-digit year of a YYYY, YYYY-MM or YYYY-MM-DD date; any other text is returned as written.
+function yearOf(date) {
+  const m = date.match(/^(\d{4})(?:-\d{2}(?:-\d{2})?)?$/)
+  return m ? m[1] : date
+}
+
+// YYYY-MM-DD becomes "March 11, 2025", YYYY-MM "March 2025"; anything else is returned as written.
+export function readableDate(date) {
+  const m = String(date).match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/)
+  if (!m || +m[2] < 1 || +m[2] > 12) return date
+  const month = MONTHS[+m[2] - 1]
+  return m[3] ? `${month} ${+m[3]}, ${m[1]}` : `${month} ${m[1]}`
+}
+
 function parseEras(text) {
   const eras = []
   let cur = null
@@ -56,7 +72,8 @@ function parseEras(text) {
     const body = e[3]
     cur.events.push({
       id: e[2],
-      year: e[1],
+      date: e[1],
+      year: yearOf(e[1]),
       text: body.replace(/\s*\[[^\]]*\]\([^)]*\)\s*$/, '').trim(),
       _src: (body.match(/\]\(([^)]*)\)\s*$/) || [])[1] || null,
     })
@@ -144,7 +161,7 @@ export function buildStory(repoDir) {
     eras: eras.map((e) => ({
       title: e.title,
       span: e.span,
-      events: e.events.map(({ id, year, text }) => ({ id, year, text })),
+      events: e.events.map(({ id, date, year, text }) => ({ id, date, year, text })),
     })),
     quotes: quotes.map(({ text, at }) => ({ text, at })),
     photos,
@@ -164,14 +181,14 @@ export function markdown(story) {
   out.push(`${plural(c.stories, 'story', 'stories')} · ${plural(c.eras, 'era', 'eras')} · ${plural(c.photos, 'photo', 'photos')}`, '')
   if (story.lastAdded) {
     out.push('## The last thing you told me', '', `> "${story.lastAdded.quote}"`, '')
-    const tail = [story.lastAdded.era, story.lastAdded.at].filter(Boolean).join(', ')
+    const tail = [story.lastAdded.era, story.lastAdded.at && readableDate(story.lastAdded.at)].filter(Boolean).join(', ')
     if (tail) out.push(tail, '')
   }
   if (story.eras.length) {
     out.push('## Your life, so far', '')
     for (const e of story.eras) {
       out.push(`### ${e.title}${e.span ? ` (${e.span})` : ''}`, '')
-      for (const ev of e.events) out.push(`- **${ev.year}**: ${ev.text}`)
+      for (const ev of e.events) out.push(`- **${readableDate(ev.date ?? ev.year)}**: ${ev.text}`)
       out.push('')
     }
   }
