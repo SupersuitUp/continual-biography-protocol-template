@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildStory, markdown, publish } from './story.mjs'
+import { buildStory, markdown, publish, writeStoryPage } from './story.mjs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 const repo = new URL('../fixtures/sample-repo/', import.meta.url).pathname
 
 test('counts come from the files', () => {
@@ -65,4 +68,25 @@ test('publish --dry-run prints the commands and writes nothing', () => {
   assert.match(hub.command, /publish-artifact\/scripts\/publish\.mjs '.*projections\/story-page\.md'$/)
   const fam = publish(repo, 'family', { dryRun: true })
   assert.equal(fam.command, 'pnpm fy story put lin-example --file -')
+})
+
+test('front matter has a non-empty summary', () => {
+  const fm = markdown(buildStory(repo)).split('---')[1]
+  assert.match(fm, /^summary: Lin's life story, as told so far$/m)
+  assert.ok(!fm.includes('—'))
+})
+test('rewriting the page keeps the keys the publisher wrote back and replaces the body', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'story-'))
+  mkdirSync(join(dir, 'projections'))
+  const file = join(dir, 'projections', 'story-page.md')
+  writeFileSync(file, '---\ntitle: Old\nsummary: Old\nid: abc123\nurl: https://example.test/x\n---\n\nOLD-BODY\n')
+  writeStoryPage(file, buildStory(repo))
+  const out = readFileSync(file, 'utf8')
+  const fm = out.split('---')[1]
+  assert.match(fm, /^id: abc123$/m)
+  assert.match(fm, /^url: https:\/\/example\.test\/x$/m)
+  assert.match(fm, /^title: Lin's story so far$/m)
+  assert.ok(!out.includes('OLD-BODY'))
+  assert.ok(out.includes("# Lin's story so far"))
+  assert.equal((fm.match(/^title:/gm) || []).length, 1)
 })
