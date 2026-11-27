@@ -18,6 +18,7 @@ Phase 3 of the loop in [`AGENTS.md`](../../../AGENTS.md). Input: one raw transcr
 7. **Projections.** Tag beats that clearly serve a target artifact into that projection's brief in `projections/` (a paintable image, a cinematic scene, a chapter seed).
 8. **STATE.md.** Retire answered threads, open new ones, update gaps and contradictions, refresh the *Last updated* line.
 9. **Flip the flag.** Set the capture's `processed: true` only when steps 2 through 8 are done.
+10. **Story page.** Run `bio-story-page publish` with the slug and target in `SUBJECT.md`'s `## Story page` section.
 
 ## Rules
 

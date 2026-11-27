@@ -1,0 +1,243 @@
+#!/usr/bin/env node
+// "Your story so far": turn a biography repo into a JSON story and a markdown page.
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+
+const MARKER = /⚑\s*(sensitive|do-not-publish)/i
+
+const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : '')
+const stripComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '')
+
+// Body lines of a "## <heading>" section, up to the next "## ".
+function section(text, heading) {
+  const out = []
+  let on = false
+  for (const line of stripComments(text).split('\n')) {
+    if (/^##\s/.test(line)) {
+      on = line.replace(/^##\s+/, '').trim().toLowerCase() === heading.toLowerCase()
+      continue
+    }
+    if (on) out.push(line)
+  }
+  return out
+}
+
+export function parseSubject(repoDir) {
+  const text = read(join(repoDir, 'SUBJECT.md'))
+  const who = section(text, 'Who').map((l) => l.trim()).find(Boolean) || ''
+  const name = who.split(',')[0].trim() || 'Your'
+  const page = {}
+  for (const l of section(text, 'Story page')) {
+    const m = l.match(/^\s*([a-z_-]+):\s*(.+?)\s*$/i)
+    if (m) page[m[1].toLowerCase()] = m[2]
+  }
+  return { name, person: page.person || null, target: page.target || null }
+}
+
+function parseEras(text) {
+  const eras = []
+  let cur = null
+  for (const line of stripComments(text).split('\n')) {
+    const h = line.match(/^##\s+Era:\s*(.+?)\s*$/)
+    if (h) {
+      const raw = h[1]
+      if (/_example/.test(raw)) { cur = null; continue }
+      const m = raw.match(/^(.*?)\s*\(([^)]*)\)/)
+      cur = { title: (m ? m[1] : raw).trim(), span: m ? m[2].trim() : '', events: [] }
+      eras.push(cur)
+      continue
+    }
+    if (/^##\s/.test(line)) { cur = null; continue }
+    if (!cur || MARKER.test(line)) continue
+    const e = line.match(/^\s*-\s+\*\*(.+?)\*\*\s*\((E\d+)\):\s*(.+?)\s*$/)
+    if (!e) continue
+    const body = e[3]
+    cur.events.push({
+      id: e[2],
+      year: e[1],
+      text: body.replace(/\s*\[[^\]]*\]\([^)]*\)\s*$/, '').trim(),
+      _src: (body.match(/\]\(([^)]*)\)\s*$/) || [])[1] || null,
+    })
+  }
+  return eras
+}
+
+function parseQuotes(text) {
+  const lines = stripComments(text).split('\n')
+  const quotes = []
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^>/.test(lines[i])) continue
+    const block = []
+    while (i < lines.length && /^>/.test(lines[i])) block.push(lines[i++].replace(/^>\s?/, ''))
+    while (i < lines.length && !lines[i].trim()) i++
+    const dateLine = i < lines.length && !/^>/.test(lines[i]) ? lines[i] : ''
+    const raw = block.join(' ').trim()
+    if (MARKER.test(raw) || MARKER.test(dateLine)) continue
+    quotes.push({
+      text: raw.replace(/^["“]|["”]$/g, '').trim(),
+      at: (dateLine.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || '',
+      _src: (dateLine.match(/\]\(([^)]*)\)/) || [])[1] || null,
+    })
+  }
+  return quotes
+}
+
+function parsePhotos(text) {
+  const photos = []
+  for (const line of stripComments(text).split('\n')) {
+    if (!/^\s*\|/.test(line)) continue
+    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+    if (cells.length < 6) continue
+    const [file, when, caption] = cells
+    if (!/^photos\//.test(file)) continue
+    if (MARKER.test(line)) continue
+    if (cells[cells.length - 1] !== '') continue
+    photos.push({ file, caption, when })
+  }
+  return photos
+}
+
+function parsePeople(repoDir) {
+  const dir = join(repoDir, 'people')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.md') && f !== 'README.md' && !f.startsWith('_example'))
+    .sort()
+    .map((f) => {
+      const h = read(join(dir, f)).match(/^#\s+(.+?)\s*$/m)
+      return h ? h[1] : f.replace(/\.md$/, '').replace(/-/g, ' ')
+    })
+}
+
+function parseNextQuestion(text) {
+  for (const line of section(text, 'Next Session')) {
+    if (!/^\s*(?:[-*]|\d+[.)])\s+/.test(line)) continue
+    const m = line.match(/["“]([^"”]+)["”]/)
+    if (m) return m[1].trim()
+  }
+  return null
+}
+
+export function buildStory(repoDir) {
+  const { name } = parseSubject(repoDir)
+  const eras = parseEras(read(join(repoDir, 'chronology.md')))
+  const quotes = parseQuotes(read(join(repoDir, 'quotes.md')))
+  const photos = parsePhotos(read(join(repoDir, 'media/INDEX.md')))
+  const newest = [...quotes].sort((a, b) => b.at.localeCompare(a.at))[0] || null
+  let lastAdded = null
+  if (newest) {
+    const era = eras.find((e) => e.events.some((ev) => ev._src && ev._src === newest._src))
+    lastAdded = { quote: newest.text, era: era ? era.title : null, at: newest.at }
+  }
+  return {
+    name,
+    counts: {
+      stories: eras.reduce((n, e) => n + e.events.length, 0),
+      eras: eras.length,
+      photos: photos.length,
+    },
+    lastAdded,
+    eras: eras.map((e) => ({
+      title: e.title,
+      span: e.span,
+      events: e.events.map(({ id, year, text }) => ({ id, year, text })),
+    })),
+    quotes: quotes.map(({ text, at }) => ({ text, at })),
+    photos,
+    people: parsePeople(repoDir),
+    nextQuestion: parseNextQuestion(read(join(repoDir, 'STATE.md'))),
+  }
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+export function markdown(story) {
+  const first = story.name.split(/\s+/)[0]
+  const out = ['---', 'noindex: true', '---', '', `# ${first}'s story so far`, '']
+  const c = story.counts
+  out.push(`${plural(c.stories, 'story', 'stories')} · ${plural(c.eras, 'era', 'eras')} · ${plural(c.photos, 'photo', 'photos')}`, '')
+  if (story.lastAdded) {
+    out.push('## The last thing you told me', '', `> "${story.lastAdded.quote}"`, '')
+    const tail = [story.lastAdded.era, story.lastAdded.at].filter(Boolean).join(', ')
+    if (tail) out.push(tail, '')
+  }
+  if (story.eras.length) {
+    out.push('## Your life, so far', '')
+    for (const e of story.eras) {
+      out.push(`### ${e.title}${e.span ? ` (${e.span})` : ''}`, '')
+      for (const ev of e.events) out.push(`- **${ev.year}**: ${ev.text}`)
+      out.push('')
+    }
+  }
+  if (story.photos.length) {
+    out.push('## Photos', '')
+    for (const p of story.photos) out.push(`- ${p.caption}${p.when ? ` (${p.when})` : ''}`)
+    out.push('')
+  }
+  if (story.people.length) {
+    out.push('## The people in your story', '')
+    for (const p of story.people) out.push(`- ${p}`)
+    out.push('')
+  }
+  if (story.nextQuestion) out.push('## What I would love to ask next', '', story.nextQuestion, '')
+  out.push('Reply in your text thread to add to your story. Say pause anytime and I will stop.', '')
+  return out.join('\n')
+}
+
+export function hubCommand(file) {
+  const base = process.env.BIO_PUBLISH_CMD ||
+    '~/.supersuit/bin/supersuit-lib run .agents/skills/publish-artifact/scripts/publish.mjs'
+  return `${base} ${file}`
+}
+
+export function publish(repoDir, to, { dryRun = false } = {}) {
+  const story = buildStory(repoDir)
+  const subj = parseSubject(repoDir)
+  to = to || subj.target
+  if (to === 'hub') {
+    const dir = join(repoDir, 'projections')
+    const file = join(dir, 'story-page.md')
+    const command = hubCommand(file)
+    if (dryRun) return { to, command, file }
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(file, markdown(story))
+    const r = spawnSync(process.env.SHELL || '/bin/sh', ['-c', command], { stdio: 'inherit' })
+    if (r.status !== 0) throw new Error(`publish failed (exit ${r.status})`)
+    return { to, command, file }
+  }
+  if (to === 'family') {
+    if (!subj.person) throw new Error('SUBJECT.md has no person: line under "## Story page"')
+    const cwd = process.env.FAMILY_APP_DIR || '$FAMILY_APP_DIR'
+    const command = `pnpm fy story put ${subj.person} --file -`
+    if (dryRun) return { to, command, cwd }
+    if (!process.env.FAMILY_APP_DIR) throw new Error('FAMILY_APP_DIR is not set')
+    const r = spawnSync('pnpm', ['fy', 'story', 'put', subj.person, '--file', '-'], {
+      cwd, input: JSON.stringify(story), stdio: ['pipe', 'inherit', 'inherit'],
+    })
+    if (r.status !== 0) throw new Error(`family put failed (exit ${r.status})`)
+    return { to, command, cwd }
+  }
+  throw new Error('--to must be hub or family (or set target: in SUBJECT.md "## Story page")')
+}
+
+function main(argv) {
+  const [cmd, repo, ...rest] = argv
+  if (!cmd || !repo) {
+    console.error('usage: story.mjs render|markdown <repoDir> | publish <repoDir> [--to hub|family] [--dry-run]')
+    return cmd === '--help' ? 0 : 2
+  }
+  if (cmd === 'render') console.log(JSON.stringify(buildStory(repo), null, 2))
+  else if (cmd === 'markdown') process.stdout.write(markdown(buildStory(repo)))
+  else if (cmd === 'publish') {
+    const i = rest.indexOf('--to')
+    const dry = rest.includes('--dry-run')
+    const r = publish(repo, i >= 0 ? rest[i + 1] : undefined, { dryRun: dry })
+    if (dry) console.log(`dry run: ${r.cwd ? `(in ${r.cwd}) ` : ''}${r.command}`)
+  } else { console.error(`unknown command ${cmd}`); return 2 }
+  return 0
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try { process.exit(main(process.argv.slice(2))) } catch (e) { console.error(e.message); process.exit(1) }
+}
