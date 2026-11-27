@@ -13,7 +13,7 @@ Run from the repo root.
 
 - `node .agents/skills/bio-story-page/scripts/story.mjs render .` prints the story as JSON.
 - `node .agents/skills/bio-story-page/scripts/story.mjs markdown .` prints the page.
-- `node .agents/skills/bio-story-page/scripts/story.mjs publish . --to hub` writes `projections/story-page.md` and publishes that file with the operator's publish skill. The page updates in place at one address.
+- `node .agents/skills/bio-story-page/scripts/story.mjs publish . --to hub` writes `projections/story-page.md` and publishes that file with the operator's publish skill. The page updates in place at one address: a rewrite keeps every front-matter key the publisher wrote back (`id:` and the rest) and replaces only title, summary, to, images, voice and the body.
 - `node .agents/skills/bio-story-page/scripts/story.mjs publish . --to family` pipes the JSON to `pnpm fy story put <person> --file -` in `$FAMILY_APP_DIR`.
 - Add `--dry-run` to print the command without running it. Leave out `--to` to use `target:` from `SUBJECT.md`.
 

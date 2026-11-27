@@ -159,7 +159,7 @@ export function markdown(story) {
   const first = story.name.split(/\s+/)[0]
   // Documented publish-artifact keys only: to (per-reader page), images: none (no cover
   // needed), voice: none (no narration). The host noindexes every page itself.
-  const out = ['---', `title: ${first}'s story so far`, `to: ${first}`, 'images: none', 'voice: none', '---', '', `# ${first}'s story so far`, '']
+  const out = ['---', `title: ${first}'s story so far`, `summary: ${first}'s life story, as told so far`, `to: ${first}`, 'images: none', 'voice: none', '---', '', `# ${first}'s story so far`, '']
   const c = story.counts
   out.push(`${plural(c.stories, 'story', 'stories')} · ${plural(c.eras, 'era', 'eras')} · ${plural(c.photos, 'photo', 'photos')}`, '')
   if (story.lastAdded) {
@@ -190,6 +190,33 @@ export function markdown(story) {
   return out.join('\n')
 }
 
+// Keys the renderer rewrites on every run. Every other front-matter key in an existing
+// page belongs to the publisher (id, url, words_hash, hub_version, links, forward, ...)
+// and is carried over, so a republish updates the same page instead of making a new one.
+const RENDERER_KEYS = new Set(['title', 'summary', 'to', 'images', 'voice'])
+
+function publisherLines(existing) {
+  const m = existing.match(/^---\n([\s\S]*?)\n---/)
+  if (!m) return []
+  const kept = []
+  let keep = false
+  for (const line of m[1].split('\n')) {
+    const k = line.match(/^([A-Za-z_][\w-]*):/)
+    if (k) keep = !RENDERER_KEYS.has(k[1])
+    if (keep) kept.push(line)
+  }
+  return kept
+}
+
+export function writeStoryPage(file, story) {
+  const md = markdown(story)
+  const old = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  const carry = publisherLines(old)
+  if (!carry.length) { writeFileSync(file, md); return }
+  const end = md.indexOf('\n---', 4)
+  writeFileSync(file, `${md.slice(0, end)}\n${carry.join('\n')}${md.slice(end)}`)
+}
+
 export function hubCommand(file) {
   const base = process.env.BIO_PUBLISH_CMD ||
     '~/.supersuit/bin/supersuit-lib run .agents/skills/publish-artifact/scripts/publish.mjs'
@@ -206,7 +233,7 @@ export function publish(repoDir, to, { dryRun = false } = {}) {
     const command = hubCommand(file)
     if (dryRun) return { to, command, file }
     mkdirSync(dir, { recursive: true })
-    writeFileSync(file, markdown(story))
+    writeStoryPage(file, story)
     const r = spawnSync(process.env.SHELL || '/bin/sh', ['-c', command], { stdio: 'inherit' })
     if (r.status !== 0) throw new Error(`publish failed (exit ${r.status})`)
     return { to, command, file }
