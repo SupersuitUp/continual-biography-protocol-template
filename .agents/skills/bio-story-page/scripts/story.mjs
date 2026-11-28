@@ -33,7 +33,8 @@ export function parseSubject(repoDir) {
     const m = l.match(/^\s*([a-z_-]+):\s*(.+?)\s*$/i)
     if (m) page[m[1].toLowerCase()] = m[2]
   }
-  return { name, person: page.person || null, target: page.target || null }
+  const displayName = page.name || name.split(/\s+/)[0]
+  return { name, displayName, person: page.person || null, target: page.target || null }
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -140,7 +141,7 @@ function parseNextQuestion(text) {
 }
 
 export function buildStory(repoDir) {
-  const { name } = parseSubject(repoDir)
+  const { name, displayName } = parseSubject(repoDir)
   const eras = parseEras(read(join(repoDir, 'chronology.md')))
   const quotes = parseQuotes(read(join(repoDir, 'quotes.md')))
   const photos = parsePhotos(read(join(repoDir, 'media/INDEX.md')))
@@ -152,6 +153,7 @@ export function buildStory(repoDir) {
   }
   return {
     name,
+    displayName,
     counts: {
       stories: eras.reduce((n, e) => n + e.events.length, 0),
       eras: eras.length,
@@ -173,7 +175,7 @@ export function buildStory(repoDir) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 export function markdown(story) {
-  const first = story.name.split(/\s+/)[0]
+  const first = story.displayName || story.name.split(/\s+/)[0]
   // Documented publish-artifact keys only: to (per-reader page), images: none (no cover
   // needed), voice: none (no narration). The host noindexes every page itself.
   const out = ['---', `title: ${first}'s story so far`, `summary: ${first}'s life story, as told so far`, `to: ${first}`, 'images: none', 'voice: none', '---', '', `# ${first}'s story so far`, '']

@@ -12,7 +12,7 @@ Reads `chronology.md`, `quotes.md`, `media/INDEX.md`, `people/` and `STATE.md`, 
 Run from the repo root.
 
 - `node .agents/skills/bio-story-page/scripts/story.mjs render .` prints the story as JSON.
-- Story shape: each event is `{ id, date, year, text }`. `date` is the full date exactly as written in `chronology.md` (`2025-03-11`, `2025-03`, `2025`, `circa 1958` or words); `year` is the four-digit year, or the text as written when there is none. The markdown page shows `2025-03-11` as "March 11, 2025" and `2025-03` as "March 2025".
+- Story shape: `name` is the full name from `## Who`; `displayName` is the `name: <display name>` line under `## Story page` in SUBJECT.md, or the first word of `name` when there is none. The page title, the `to:` default and the headings use `displayName`. Each event is `{ id, date, year, text }`. `date` is the full date exactly as written in `chronology.md` (`2025-03-11`, `2025-03`, `2025`, `circa 1958` or words); `year` is the four-digit year, or the text as written when there is none. The markdown page shows `2025-03-11` as "March 11, 2025" and `2025-03` as "March 2025".
 - `node .agents/skills/bio-story-page/scripts/story.mjs markdown .` prints the page.
 - `node .agents/skills/bio-story-page/scripts/story.mjs publish . --to hub` writes `projections/story-page.md` and publishes that file with the operator's publish skill. The page updates in place at one address: a rewrite keeps every front-matter key the publisher wrote back (`id:` and the rest) and replaces only title, summary, to, images, voice and the body.
 - `node .agents/skills/bio-story-page/scripts/story.mjs publish . --to family` pipes the JSON to `pnpm fy story put <person> --file -` in `$FAMILY_APP_DIR`.
