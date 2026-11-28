@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildStory, markdown, publish, writeStoryPage } from './story.mjs'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const repo = new URL('../fixtures/sample-repo/', import.meta.url).pathname
@@ -111,4 +111,23 @@ test('the last thing told keeps its full date, shown readably', () => {
   assert.equal(s.lastAdded.at, '2026-01-15')
   assert.equal(s.quotes[0].at, '2026-01-15')
   assert.ok(markdown(s).includes('Childhood, January 15, 2026'))
+})
+
+test('without a name: line the display name is the first word of Who, and name is unchanged', () => {
+  const s = buildStory(repo)
+  assert.equal(s.displayName, 'Lin')
+  assert.equal(s.name, 'Lin Example')
+})
+test('a name: line under Story page sets the display name, the title and to:, and keeps the full name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'story-name-'))
+  cpSync(repo, dir, { recursive: true })
+  const f = join(dir, 'SUBJECT.md')
+  writeFileSync(f, readFileSync(f, 'utf8').replace('target: hub', 'target: hub\nname: Sunny'))
+  const s = buildStory(dir)
+  assert.equal(s.displayName, 'Sunny')
+  assert.equal(s.name, 'Lin Example')
+  const md = markdown(s)
+  assert.match(md.split('---')[1], /^title: Sunny's story so far$/m)
+  assert.match(md.split('---')[1], /^to: Sunny$/m)
+  assert.ok(md.includes("# Sunny's story so far"))
 })
