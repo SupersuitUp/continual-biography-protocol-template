@@ -21,7 +21,7 @@ test('eras keep life order and their events', () => {
   assert.equal(s.eras[0].title, 'Childhood')
   assert.equal(s.eras[0].events[0].id, 'E1')
 })
-test('next question is the first quoted item in Next Session', () => {
+test('next question is the first item that is nothing but a quoted question, never words an item quotes', () => {
   assert.equal(buildStory(repo).nextQuestion, 'Who else lived in the courtyard house?')
 })
 test('the example era is skipped', () => {

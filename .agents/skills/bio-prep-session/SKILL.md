@@ -16,6 +16,7 @@ Phase 1 of the loop in [`AGENTS.md`](../../../AGENTS.md). The output is a rewrit
 5. Rewrite `STATE.md` → **Next Session**:
    - One focus (the thinnest priority era, or the hottest open thread).
    - 3 to 5 open threads phrased as the questions a curious biographer would ask, each citing the capture that raised it.
+   - The question to ask first, alone on its own line in quotes (`- "What did the mill sound like?"`): the story page shows the first such line as the next question.
    - Contradiction checks phrased gently: present both versions, let the subject reconcile.
    - Media asks to make in person, pulled from Pending media asks.
 6. Update the *Last updated* line.

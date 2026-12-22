@@ -133,8 +133,8 @@ function parsePeople(repoDir) {
 
 function parseNextQuestion(text) {
   for (const line of section(text, 'Next Session')) {
-    if (!/^\s*(?:[-*]|\d+[.)])\s+/.test(line)) continue
-    const m = line.match(/["“]([^"”]+)["”]/)
+    // The whole item is the quoted question. An item that quotes a message or a section name is a note, not a question.
+    const m = line.match(/^\s*(?:[-*]|\d+[.)])\s+["“]([^"“”]+[?？])["”]\s*$/)
     if (m) return m[1].trim()
   }
   return null

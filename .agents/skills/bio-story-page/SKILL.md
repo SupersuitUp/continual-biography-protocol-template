@@ -5,7 +5,7 @@ description: Turn this biography repo into "Your story so far", a page the subje
 
 # Story page
 
-Reads `chronology.md`, `quotes.md`, `media/INDEX.md`, `people/` and `STATE.md`, and builds a JSON story plus a markdown page: counts, the last thing the subject told you, eras with events, photos, people, and the next question.
+Reads `chronology.md`, `quotes.md`, `media/INDEX.md`, `people/` and `STATE.md`, and builds a JSON story plus a markdown page: counts, the last thing the subject told you, eras with events, photos, people, and the next question (the first **Next Session** item that is only a quoted question).
 
 ## Commands
 
